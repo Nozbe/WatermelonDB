@@ -176,7 +176,7 @@ database.write(async () => {
 
 ## Advanced: Why are readers and writers necessary?
 
-WatermelonDB is highly asynchronous, which is a BIG challange in terms of achieving consistent data. Read this only if you are curious:
+WatermelonDB is highly asynchronous, which is a BIG challenge in terms of achieving consistent data. Read this only if you are curious:
 
 <details>
   <summary>Why are readers and writers necessary?</summary>
@@ -187,7 +187,7 @@ WatermelonDB is highly asynchronous, which is a BIG challange in terms of achiev
 
   The worst part is that analyzing all *possible* interactions for dangers is very hard, and having sync that runs automatically makes them very likely.
 
-  Solution? Group together related reads and writes together in an Writer, enforce that all writes MUST occur in a Writer, and only allow one Writer to run at the time. This way, it's guaranteed that in a Writer, you're looking at a consistent view of the world. Most simple reads are safe to do without groupping them, however if you have multiple related reads, you also need to wrap them in a Reader.
+  Solution? Group together related reads and writes together in an Writer, enforce that all writes MUST occur in a Writer, and only allow one Writer to run at the time. This way, it's guaranteed that in a Writer, you're looking at a consistent view of the world. Most simple reads are safe to do without grouping them, however if you have multiple related reads, you also need to wrap them in a Reader.
 </details>
 
 ## Advanced: Readers

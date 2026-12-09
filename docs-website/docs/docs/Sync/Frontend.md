@@ -107,7 +107,7 @@ async function checkUnsyncedChanges() {
 2. You SHOULD NOT call `synchronize()` while synchronization is already in progress (it will safely abort)
 3. You MUST NOT reset local database while synchronization is in progress (push to server will be safely aborted, but consistency of the local database may be compromised)
 4. You SHOULD wrap `synchronize()` in a "retry once" block - if sync fails, try again once. This will resolve push failures due to server-side conflicts by pulling once again before pushing.
-5. You can use `database.withChangesForTables` to detect when local changes occured to call sync. If you do this, you should debounce (or throttle) this signal to avoid calling `synchronize()` too often.
+5. You can use `database.withChangesForTables` to detect when local changes occurred to call sync. If you do this, you should debounce (or throttle) this signal to avoid calling `synchronize()` too often.
 
 ## Adopting Migration Syncs
 
@@ -116,7 +116,7 @@ For Watermelon Sync to maintain consistency after [migrations](../Advanced/Migra
 1. For new apps, pass `{migrationsEnabledAtVersion: 1}` to `synchronize()` (or the first schema version that shipped / the oldest schema version from which it's possible to migrate to the current version)
 2. To enable migration syncs, the database MUST be configured with [migrations spec](../Advanced/Migrations.md) (even if it's empty)
 3. For existing apps, set `migrationsEnabledAtVersion` to the current schema version before making any schema changes. In other words, this version should be the last schema version BEFORE the first migration that should support migration syncs.
-4. Note that for apps that shipped before WatermelonDB v0.17, it's not possible to determine what was the last schema version at which the sync happened. `migrationsEnabledAtVersion` is used as a placeholder in this case. It's not possible to guarantee that all necessary tables and columns will be requested. (If user logged in when schema version was lower than `migrationsEnabledAtVersion`, tables or columns were later added, and new records in those tables/changes in those columns occured on the server before user updated to an app version that has them, those records won't sync). To work around this, you may specify `migrationsEnabledAtVersion` to be the oldest schema version from which it's possible to migrate to the current version. However, this means that users, after updating to an app version that supports Migration Syncs, will request from the server all the records in new tables. This may be unacceptably inefficient.
+4. Note that for apps that shipped before WatermelonDB v0.17, it's not possible to determine what was the last schema version at which the sync happened. `migrationsEnabledAtVersion` is used as a placeholder in this case. It's not possible to guarantee that all necessary tables and columns will be requested. (If user logged in when schema version was lower than `migrationsEnabledAtVersion`, tables or columns were later added, and new records in those tables/changes in those columns occurred on the server before user updated to an app version that has them, those records won't sync). To work around this, you may specify `migrationsEnabledAtVersion` to be the oldest schema version from which it's possible to migrate to the current version. However, this means that users, after updating to an app version that supports Migration Syncs, will request from the server all the records in new tables. This may be unacceptably inefficient.
 5. WatermelonDB >=0.17 will note the schema version at which the user logged in, even if migrations are not enabled, so it's possible for app to request from backend changes from schema version lower than `migrationsEnabledAtVersion`
 6. You MUST NOT delete old [migrations](../Advanced/Migrations.md), otherwise it's possible that the app is permanently unable to sync.
 
@@ -225,7 +225,7 @@ watermelondbProvideSyncJson(syncId, data, &error)
 
 ## Adding logging to your sync
 
-You can add basic sync logs to the sync process by passing an empty object to `synchronize()`. Sync will then mutate the object, populating it with diagnostic information (start/finish time, resolved conflicts, number of remote/local changes, any errors that occured, and more):
+You can add basic sync logs to the sync process by passing an empty object to `synchronize()`. Sync will then mutate the object, populating it with diagnostic information (start/finish time, resolved conflicts, number of remote/local changes, any errors that occurred, and more):
 
 ```js
 // Using built-in SyncLogger
@@ -265,7 +265,7 @@ Pass `true` for second parameter if you're checking outgoing changes (pushChange
 
 Added in WatermelonDB 0.25, there is an alternative way to synchronize changes with the server called "Replacement Sync". You should only use this as last resort for cases difficult to deal with in an incremental fashion, due to performance implications.
 
-Normally, `pullChanges` is expected to only return changes to data that had occured since `lastPulledAt`. During Replacement Sync, server sends the full dataset - _all_ records that user has access to, same as during initial (first/login) sync.
+Normally, `pullChanges` is expected to only return changes to data that had occurred since `lastPulledAt`. During Replacement Sync, server sends the full dataset - _all_ records that user has access to, same as during initial (first/login) sync.
 
 Instead of applying these changes normally, the app will replace its database with the data set received, except that local unpushed changes will be preserved. In other words:
 
@@ -304,7 +304,7 @@ In `pullChanges`, return an object with an extra `strategy` field
 ## Additional `synchronize()` flags
 
 - `_unsafeBatchPerCollection: boolean` - if true, changes will be saved to the database in multiple batches. This is unsafe and breaks transactionality, however may be required for very large syncs due to memory issues
-- `sendCreatedAsUpdated: boolean` - if your backend can't differentiate between created and updated records, set this to `true` to supress warnings. Sync will still work well, however error reporting, and some edge cases will not be handled as well.
+- `sendCreatedAsUpdated: boolean` - if your backend can't differentiate between created and updated records, set this to `true` to suppress warnings. Sync will still work well, however error reporting, and some edge cases will not be handled as well.
 - `conflictResolver: (TableName, local: DirtyRaw, remote: DirtyRaw, resolved: DirtyRaw) => DirtyRaw` - can be passed to customize how records are updated when they change during sync. See `src/sync/index.js` for details.
 - `onWillApplyRemoteChanges` - called after pullChanges is done, but before these changes are applied. Some stats about the pulled changes are passed as arguments. An advanced user can use this for example to show some UI to the user when processing a very large sync (could be useful for replacement syncs). Note that remote change count is NaN in turbo mode.
 
