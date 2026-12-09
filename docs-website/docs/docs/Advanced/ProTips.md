@@ -31,7 +31,7 @@ There's no built-in support for this. One way is to generate a SQLite DB (you ca
 
 ## Override entity ID generator
 
-You can optionally overide WatermelonDB's id generator with your own custom id generator in order to create specific random id formats (e.g. if UUIDs are used in the backend). In your database index file, pass a function with your custom ID generator to `setGenerator`:
+You can optionally override WatermelonDB's id generator with your own custom id generator in order to create specific random id formats (e.g. if UUIDs are used in the backend). In your database index file, pass a function with your custom ID generator to `setGenerator`:
 
 ```
 // Define a custom ID generator.

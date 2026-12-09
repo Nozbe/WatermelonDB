@@ -102,7 +102,7 @@ yarn test:ios
 yarn test:android
 ```
 
-### Running tests manualy
+### Running tests manually
 
 - For iOS open the `native/iosTest/WatermelonTester.xcworkspace` project and hit Cmd+U.
 - For Android open `native/androidTest` in AndroidStudio navigate to `app/src/androidTest/java/com.nozbe.watermelonTest/BridgeTest` and click green arrow near `class BridgeTest`

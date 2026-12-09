@@ -43,7 +43,7 @@ If possible, please use sync implementation helpers from `sync/*.js` to keep you
 1. Pull phase
   - get `lastPulledAt` timestamp locally (null if first sync)
   - call `pullChanges` function, passing `lastPulledAt`
-    - server responds with all changes (create/update/delete) that occured since `lastPulledAt`
+    - server responds with all changes (create/update/delete) that occurred since `lastPulledAt`
     - server serves us with its current timestamp
   - IN ACTION (lock local writes):
     - ensure no concurrent syncs
@@ -97,7 +97,7 @@ If possible, please use sync implementation helpers from `sync/*.js` to keep you
 ### Migration Syncs
 
 Schema versioning and migrations complicate sync, because a client might not be able to sync some tables and columns, but after upgrade to the newest version, it should be able to get consistent sync. To be able
-to do that, we need to know what's the schema version at which the last sync occured. Unfortunately,
+to do that, we need to know what's the schema version at which the last sync occurred. Unfortunately,
 Watermelon Sync didn't track that from the first version, so backwards-compat is required.
 
 ```

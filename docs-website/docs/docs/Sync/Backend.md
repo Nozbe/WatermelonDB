@@ -81,7 +81,7 @@ Expected response:
     - You should perform all queries synchronously or in a write lock to ensure that returned changes are consistent
     - You should also mark the current server time synchronously with the queries
     - This is to ensure that no changes are made to the database while you're fetching changes (otherwise some records would never be returned in a pull query)
-    - If it's absolutely not possible to do so, and you have to query each collection separately, be sure to return a `lastPulledAt` timestamp marked BEFORE querying starts. You still risk inconsistent responses (that may break app's consistency assumptions), but the next pull will fetch whatever changes occured during previous pull.
+    - If it's absolutely not possible to do so, and you have to query each collection separately, be sure to return a `lastPulledAt` timestamp marked BEFORE querying starts. You still risk inconsistent responses (that may break app's consistency assumptions), but the next pull will fetch whatever changes occurred during previous pull.
     - An alternative solution is to check for the newest change before and after all queries are made, and if there's been a change during the pull, return an error code, or retry.
 6. If `migration` is not null, you MUST include records needed to get a consistent view after a local database migration
     - Specifically, you MUST include all records in tables that were added to the local database between the last user sync and `schemaVersion`
@@ -132,13 +132,13 @@ If you're wondering how to _actually_ implement consistent pulling of all change
 - Add a `last_modified` field to all your server database tables, and bump it to `NOW()` every time you create or update a record.
 - This way, when you want to get all changes since `lastPulledAt`, you query records whose `last_modified > lastPulledAt`.
 - The timestamp should be at least millisecond resolution, and you should add (for extra safety) a MySQL/PostgreSQL procedure that will ensure `last_modified` uniqueness and monotonicity
-    - Specificaly, check that there is no record with a `last_modified` equal to or greater than `NOW()`, and if there is, increment the new timestamp by 1 (or however much you need to ensure it's the greatest number)
+    - Specifically, check that there is no record with a `last_modified` equal to or greater than `NOW()`, and if there is, increment the new timestamp by 1 (or however much you need to ensure it's the greatest number)
     - [An example of this for PostgreSQL can be found in Kinto](https://github.com/Kinto/kinto/blob/814c30c5dd745717b8ea50d708d9163a38d2a9ec/kinto/core/storage/postgresql/schema.sql#L64-L116)
     - This protects against weird edge cases - such as records being lost due to server clock time changes (NTP time sync, leap seconds, etc.)
 - Of course, remember to ignore `last_modified` from the user if you do it this way.
 - An alternative to using timestamps is to use an auto-incrementing counter sequence, but you must ensure that this sequence is consistent across all collections. You also leak to users the amount of traffic to your sync server (number of changes in the sequence)
 - To distinguish between `created` and `updated` records, you can also store server-side `server_created_at` timestamp (if it's greater than `last_pulled_at` supplied to sync, then record is to be `created` on client, if less than — client already has it and it is to be `updated` on client). Note that this timestamp must be consistent with last_modified — and you must not use client-created `created_at` field, since you can never trust local timestamps.
-    - Alternatively, you can send all non-deleted records as all `updated` and Watermelon will do the right thing in 99% of cases (you will be slightly less protected against weird edge cases — treatment of locally deleted records is different). If you do this, pass `sendCreatedAsUpdated: true` to `synchronize()` to supress warnings about records to be updated not existing locally.
+    - Alternatively, you can send all non-deleted records as all `updated` and Watermelon will do the right thing in 99% of cases (you will be slightly less protected against weird edge cases — treatment of locally deleted records is different). If you do this, pass `sendCreatedAsUpdated: true` to `synchronize()` to suppress warnings about records to be updated not existing locally.
 - You do need to implement a mechanism to track when records were deleted on the server, otherwise you wouldn't know to push them
     - One possible implementation is to not fully delete records, but mark them as DELETED=true
     - Or, you can have a `deleted_xxx` table with just the record ID and timestamp (consistent with last_modified)
