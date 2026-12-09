@@ -32,7 +32,7 @@ typedef NS_ENUM(NSInteger, WMDatabaseCompatibility) {
 - (NSArray *) unsafeQueryRaw:(NSString *)query args:(NSArray *)args error:(NSError **)errorPtr;
 - (NSNumber *) count:(NSString *)query args:(NSArray *)args error:(NSError **)errorPtr;
 - (BOOL) batch:(NSArray<NSArray *> *)operations error:(NSError **)errorPtr;
-- (NSString *) getLocal:(NSString *)key error:(NSError **)errorPtr;
+- (id) getLocal:(NSString *)key error:(NSError **)errorPtr;
 - (BOOL) unsafeResetDatabaseWithSchema:(NSString *)sql schemaVersion:(long)version error:(NSError **)errorPtr;
 
 @end

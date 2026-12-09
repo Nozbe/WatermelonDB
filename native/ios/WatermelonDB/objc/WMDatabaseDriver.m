@@ -212,7 +212,7 @@
     return YES;
 }
 
-- (NSString *) getLocal:(NSString *)key error:(NSError **)errorPtr
+- (id) getLocal:(NSString *)key error:(NSError **)errorPtr
 {
     // TODO: Shouldn't this be moved to JS, handled by queryRaw?
     FMResultSet *result = [_db queryRaw:@"select `value` from `local_storage` where `key` = ?" args:@[key] error:errorPtr];
