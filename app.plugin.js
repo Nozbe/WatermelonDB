@@ -27,8 +27,9 @@ const {
   WarningAggregator,
 } = requireConfigPlugins()
 
-const PACKAGE_NAME = '@nozbe/watermelondb'
-const MARKER = '// @nozbe/watermelondb'
+// Read from package.json, so the plugin works under any package name (forks, npm aliases)
+const PACKAGE_NAME = require('./package.json').name
+const MARKER = `// ${PACKAGE_NAME}`
 
 // ---------- iOS ----------
 
@@ -62,24 +63,22 @@ const withSimdjsonPod = (config) =>
 
 // ---------- Android (JSI) ----------
 
-const SETTINGS_GRADLE = `
+// Path to native/android-jsi relative to the android/ folder, so the generated settings.gradle
+// is portable, and works regardless of the package's name or where it's installed
+const settingsGradleSnippet = (platformProjectRoot) => {
+  const jsiDir = path.join(__dirname, 'native', 'android-jsi')
+  const relativePath = path.relative(platformProjectRoot, jsiDir).split(path.sep).join('/')
+  return `
 ${MARKER}
 include ':watermelondb-jsi'
-project(':watermelondb-jsi').projectDir = new File(
-  new File(
-    providers.exec {
-      workingDir(rootDir)
-      commandLine("node", "--print", "require.resolve('${PACKAGE_NAME}/package.json')")
-    }.standardOutput.asText.get().trim()
-  ).getParentFile(),
-  "native/android-jsi"
-)
+project(':watermelondb-jsi').projectDir = new File(rootDir, '${relativePath}')
 `
+}
 
 const withJsiSettingsGradle = (config) =>
   withSettingsGradle(config, (cfg) => {
     if (!cfg.modResults.contents.includes(':watermelondb-jsi')) {
-      cfg.modResults.contents += SETTINGS_GRADLE
+      cfg.modResults.contents += settingsGradleSnippet(cfg.modRequest.platformProjectRoot)
     }
     return cfg
   })
