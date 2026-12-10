@@ -7,12 +7,39 @@ def DEFAULT_MIN_SDK_VERSION = 16
 def DEFAULT_TARGET_SDK_VERSION = 28
 def DEFAULT_NDK_VERSION = "20.1.5948944"
 
+// Root of the @nozbe/watermelondb package (this file is in native/android-jsi)
+def watermelonRoot = file("../..").canonicalPath
+
+// Resolve an NPM package's directory using Node's module resolution, starting from the app root,
+// then from the WatermelonDB package. Works with hoisting, nested node_modules, symlinks and monorepos.
+def resolveNodePackageDir = { String packageName ->
+    def appRoot = rootProject.projectDir.parentFile.canonicalPath
+    def paths = [appRoot, watermelonRoot].collect { "'${it.replace('\\', '\\\\')}'" }.join(', ')
+    def script = "require('path').dirname(require.resolve('${packageName}/package.json', { paths: [${paths}] }))"
+    def dir = providers.exec {
+        workingDir(appRoot)
+        commandLine("node", "--print", script)
+    }.standardOutput.asText.get().trim()
+    if (!new File(dir).exists()) {
+        throw new GradleException("[WatermelonDB] Could not resolve ${packageName} (got: ${dir})")
+    }
+    return dir
+}
+
+def sqliteDir = resolveNodePackageDir('@nozbe/sqlite')
+def simdjsonDir = resolveNodePackageDir('@nozbe/simdjson')
+
 android {
     compileSdkVersion rootProject.hasProperty('compileSdkVersion') ? rootProject.compileSdkVersion : DEFAULT_COMPILE_SDK_VERSION
     buildToolsVersion rootProject.hasProperty('buildToolsVersion') ? rootProject.buildToolsVersion : DEFAULT_BUILD_TOOLS_VERSION
     ndkVersion rootProject.hasProperty('ndkVersion') ? rootProject.ndkVersion : DEFAULT_NDK_VERSION
 
     namespace "com.nozbe.watermelondb.jsi"
+
+    buildFeatures {
+        // Use React Native's prebuilt JSI library (ReactAndroid::jsi) via Prefab
+        prefab true
+    }
 
     defaultConfig {
         minSdkVersion rootProject.hasProperty('minSdkVersion') ? rootProject.minSdkVersion : DEFAULT_MIN_SDK_VERSION
@@ -21,36 +48,29 @@ android {
         versionName "1.0"
         externalNativeBuild {
             cmake {
-                // Not sure if this is necessary. I added this in attempt to fix catching
-                // C++ errors across .so bounds, but it still doesn't work, so can probably get rid
-                // of this
-                // NOTE: It appears that doing this causes some ABI compatibility issues (or something):
-                //   libc++_shared.so
-                //   libc++_shared.so (__gxx_personality_v0+416)
-                //   libreactnativejni.so
-                //   libreactnativejni.so (_Unwind_RaiseException+263)
-                //   libfbjni.so (__cxa_throw+108)
-                //   libc++_shared.so (std::__ndk1::locale::use_facet(std::__ndk1::locale::id&) const+212)
-                //   libwatermelondb-jsi.so (std::__ndk1::basic_ostream<char, std::__ndk1::char_traits<char>>::operator<<(long long)+124)
-                //   libwatermelondb-jsi.so (std::__ndk1::basic_string<char, watermelondb::to_json_string<simdjson::fallback::ondemand::value&>::char_traits<char>, watermelondb::to_json_string<simdjson::fallback::ondemand::value&>::allocator<char>> watermelondb::to_json_string<simdjson::fallback::ondemand::value&>(simdjson::fallback::ondemand::value&&&)+3486)
-                // arguments "-DANDROID_STL=c++_shared"
+                arguments "-DANDROID_STL=c++_shared",
+                        "-DWMELON_SQLITE_DIR=${sqliteDir}",
+                        "-DWMELON_SIMDJSON_DIR=${simdjsonDir}"
             }
         }
     }
     externalNativeBuild {
         cmake {
-            // version '3.10.2'
             path "src/main/cpp/CMakeLists.txt"
         }
     }
 
     packagingOptions {
-        // TODO: This only seems necessary if c++_shared is enabled in cmake
-        // pickFirst '**/libc++_shared.so'
+        // React Native ships these; don't bundle duplicate copies
+        excludes += [
+            '**/libc++_shared.so',
+            '**/libjsi.so',
+            '**/libreactnative.so',
+        ]
     }
 }
 
 dependencies {
-    implementation fileTree(dir: 'libs', include: ['*.jar'])
+    //noinspection GradleDynamicVersion
     implementation 'com.facebook.react:react-native:+'
 }
