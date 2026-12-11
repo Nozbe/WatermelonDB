@@ -128,10 +128,31 @@ You're using an ancient version of JSC. Install [`jsc-android`](https://github.c
   <summary>JSI Installation (Optional, recommended)</summary>
 
 To enable fast, highly performant, synchronous JSI operation on Android, you need to take a few
-additional steps manually.
+additional steps manually. The JSI module (`native/android-jsi`) is not autolinked, because it
+requires the Android NDK and compiles SQLite from source, which makes builds slower.
 
-1.  Make sure you have NDK installed (version `20.1.5948944` has been tested to work when writing this guide)
+These steps target React Native's New Architecture (the only architecture available in recent
+React Native versions).
+
+1.  Make sure you have the Android NDK installed. Use the NDK version required by your React Native
+    version (`ndkVersion` in `android/build.gradle`) — WatermelonDB uses the same one.
 2.  In `android/settings.gradle`, add:
+
+    ```gradle
+    include ':watermelondb-jsi'
+    project(':watermelondb-jsi').projectDir = new File(
+      new File(
+        providers.exec {
+          workingDir(rootDir)
+          commandLine("node", "--print", "require.resolve('@nozbe/watermelondb/package.json')")
+        }.standardOutput.asText.get().trim()
+      ).getParentFile(),
+      "native/android-jsi"
+    )
+    ```
+
+    This uses Node to find WatermelonDB, so it also works in monorepos and with symlinked
+    packages. In a standard project, this is equivalent to:
 
     ```gradle
     include ':watermelondb-jsi'
@@ -142,83 +163,117 @@ additional steps manually.
 3.  In `android/app/build.gradle`, add:
 
     ```gradle
-    // ...
-    android {
-      // ...
-      packagingOptions {
-         pickFirst '**/libc++_shared.so' // ⬅️ This (if missing)
-      }
-    }
-
     dependencies {
         // ...
         implementation project(':watermelondb-jsi') // ⬅️ This!
     }
     ```
 
-4.  If you're using Proguard, in `android/app/proguard-rules.pro` add:
+4.  If you're using Proguard/R8, in `android/app/proguard-rules.pro` add:
     ```
     -keep class com.nozbe.watermelondb.** { *; }
     ```
-5.  And finally, in `android/app/src/main/java/{YOUR_APP_PACKAGE}/MainApplication.{java|kt}`, add:
+5.  And finally, add `WatermelonDBJSIPackage` to the list of packages in
+    `android/app/src/main/java/{YOUR_APP_PACKAGE}/MainApplication.{kt|java}`:
 
   <Tabs>
-    <TabItem value="java" label="Java" default>
+    <TabItem value="kotlin" label="Kotlin" default>
 
+    ```kotlin
+    // ...
+    import com.nozbe.watermelondb.jsi.WatermelonDBJSIPackage // ⬅️ This!
+    // ...
+
+    override val reactHost: ReactHost by lazy {
+      getDefaultReactHost(
+        context = applicationContext,
+        packageList =
+          PackageList(this).packages.apply {
+            // Packages that cannot be autolinked yet can be added manually here, for example:
+            // add(MyReactNativePackage())
+            add(WatermelonDBJSIPackage()) // ⬅️ Here!
+          },
+      )
+    }
     ```
+
+    </TabItem>
+    <TabItem value="java" label="Java">
+
+    ```java
     // ...
     import com.nozbe.watermelondb.jsi.WatermelonDBJSIPackage; // ⬅️ This!
     // ...
 
     @Override
     protected List<ReactPackage> getPackages() {
-      return Arrays.<ReactPackage>asList(
-        // new MyReactNativePackage(),
-        new WatermelonDBJSIPackage() // ⬅️ Here!
-      );
+      List<ReactPackage> packages = new PackageList(this).getPackages();
+      packages.add(new WatermelonDBJSIPackage()); // ⬅️ Here!
+      return packages;
     }
-
-    ```
-
-    </TabItem>
-    <TabItem value="kotlin" label="Kotlin">
-
-    ```
-    // ...
-    import com.nozbe.watermelondb.jsi.WatermelonDBJSIPackage // ⬅️ This!
-    // ...
-    override val reactNativeHost: ReactNativeHost =
-      object : DefaultReactNativeHost(this) {
-        override fun getPackages(): List<ReactPackage> {
-          return PackageList(this).packages.apply {
-              // Packages that cannot be autolinked yet can be added manually here, for example:
-              // add(new MyReactNativePackage());
-              add(WatermelonDBJSIPackage())
-          }
-        }
-      }
-
     ```
 
     </TabItem>
 
   </Tabs>
 
+Your `MainApplication` may look slightly different (for example, Expo projects use
+`ExpoReactHostFactory.getDefaultReactHost(...)`) — what matters is that
+`WatermelonDBJSIPackage()` is added to the package list.
+
+:::note
+Older versions of this guide asked you to override `getJSIModulePackage()` and to add
+`pickFirst '**/libc++_shared.so'` to `packagingOptions`. Neither is needed anymore — `JSIModulePackage`
+no longer exists in React Native, and the JSI module now links against React Native's own JSI and
+`libc++_shared` libraries instead of bundling its own copies. You can remove both from your project.
+:::
+
+**Expo**
+
+In Expo projects, you don't need to do any of the steps above manually — WatermelonDB comes with a
+[config plugin](https://docs.expo.dev/config-plugins/introduction/) that applies them (and adds the
+`simdjson` pod on iOS) when you run `npx expo prebuild`. Add it to your `app.json`:
+
+```json
+{
+  "expo": {
+    "plugins": ["@nozbe/watermelondb"]
+  }
+}
+```
+
+To skip the Android JSI setup (the non-JSI module is still linked automatically), pass `jsi: false`:
+
+```json
+{
+  "expo": {
+    "plugins": [["@nozbe/watermelondb", { "jsi": false // default true }]]
+  }
+}
+```
+
+WatermelonDB includes native code, so it won't work in Expo Go — use a
+[development build](https://docs.expo.dev/develop/development-builds/introduction/) instead.
+
+**Verifying**
+
+After rebuilding the native app, `global.nativeWatermelonCreateAdapter` should be defined once you
+create a `SQLiteAdapter` with `jsi: true`. If JSI can't be set up, WatermelonDB logs
+`JSI SQLiteAdapter not available… falling back to asynchronous operation` and keeps working in the
+slower, asynchronous mode.
+
 #### Troubleshooting JSI issues
 
-If you see a crash at launch similar to this after updating React Native:
-
-```
-signal 11 (SIGSEGV), code 2 (SEGV_ACCERR), fault addr 0x79193ac4a9
-(...)
-backtrace:
-      (...)
-      watermelondb::createMethod(facebook::jsi::Runtime&, facebook::jsi::Object&, char const*, unsigned int, std::__ndk1::function<facebook::jsi::Value (facebook::jsi::Runtime&, facebook::jsi::Value const*)>)+88
-      watermelondb::Database::install(facebook::jsi::Runtime*)+96)
-      (...)
-```
-
-… this is most likely due to broken `libc++_shared`. Run `./gradlew clean` from `native/android`, then try again.
+- **`JSI SQLiteAdapter not available…` warning** — check that `WatermelonDBJSIPackage()` is added in
+  `MainApplication`, and that you rebuilt the native app (reloading JavaScript is not enough).
+- **NDK errors** (e.g. `NDK at … did not have a source.properties file`) — the NDK version React Native
+  needs isn't installed, or its installation was interrupted. Delete the broken folder in
+  `$ANDROID_HOME/ndk/` and install that version from Android Studio's SDK Manager
+  (SDK Tools → NDK (Side by side), with "Show Package Details" checked).
+- **Crash at launch inside `watermelondb::Database::install`** (e.g. `signal 11 (SIGSEGV)`) after
+  updating React Native or WatermelonDB — this is usually caused by stale native build artifacts.
+  Run `./gradlew clean` in your `android/` folder (and delete `android/app/.cxx` if present), then
+  rebuild.
 
 </details>
 

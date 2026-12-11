@@ -1,63 +1,29 @@
-PROJECT(watermelondb-jsi C CXX)
-cmake_minimum_required(VERSION 3.4.1)
-
-# inspired by https://github.com/ericlewis/react-native-hostobject-demo/blob/6f16c01db80f928ccd294c8cc5d4668b0f8c15ec/android/app/CMakeLists.txt
-# execute_process (COMMAND ln "-s" "src" "../../../../../node_modules/react-native/third-party/double-conversion-1.1.6/double-conversion")
+cmake_minimum_required(VERSION 3.13)
+project(watermelondb-jsi C CXX)
 
 # NOTE: This may need to be bumped sometimes to force CMake caches to clear
-set(WMELON_JSI_BUMP 4)
+set(WMELON_JSI_BUMP 5)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # -------------------------------------------------
-# Figure out where node_modules is
-# (surely there's a better way to do this)
-# This has to work with standard RN project, Nozbe's unusual folder structure and internal Watermelon tester
+# Dependency paths (passed in from build.gradle, resolved with Node module resolution)
 
-get_filename_component(_nativeTesterPath "../../../../../node_modules/@nozbe/sqlite/" REALPATH)
-get_filename_component(_nozbePath "../../../../../../../../../native/node_modules/react-native/ReactCommon/jsi/jsi/" REALPATH)
-
-if(EXISTS "${_nativeTesterPath}")
-        # these paths work for WatermelonDB native tester
-        set(NODE_MODULES_PATH_WM ../../../../../node_modules/)
-        set(NODE_MODULES_PATH_RN ../../../../../node_modules/)
-elseif(EXISTS "${_nozbePath}")
-        # these paths work for Nozbe
-        set(NODE_MODULES_PATH_WM ../../../../../../../)
-        set(NODE_MODULES_PATH_RN ../../../../../../../../../native/node_modules/)
-else()
-        # these paths should work for a standard RN project
-        set(NODE_MODULES_PATH_WM ../../../../../../../)
-        set(NODE_MODULES_PATH_RN ../../../../../../../)
+if(NOT WMELON_SQLITE_DIR OR NOT WMELON_SIMDJSON_DIR)
+        message(FATAL_ERROR "WMELON_SQLITE_DIR and WMELON_SIMDJSON_DIR must be set (see native/android-jsi/build.gradle)")
 endif()
 
-# -------------------------------------------------
-# Header search paths
-# FIXME: <simdjson/simdjson.h> should work…
-
 set(SQLITE_VERSION sqlite-amalgamation-3460000)
+set(SQLITE_SRC_DIR ${WMELON_SQLITE_DIR}/${SQLITE_VERSION})
+set(SIMDJSON_SRC_DIR ${WMELON_SIMDJSON_DIR}/src)
+set(SHARED_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../../../shared)
 
-include_directories(
-        ../../../../shared
-        ${NODE_MODULES_PATH_WM}/@nozbe/sqlite/${SQLITE_VERSION}/
-        ${NODE_MODULES_PATH_WM}/@nozbe/simdjson/src/
-        ${NODE_MODULES_PATH_RN}/react-native/React
-        ${NODE_MODULES_PATH_RN}/react-native/React/Base
-        ${NODE_MODULES_PATH_RN}/react-native/ReactCommon
-        ${NODE_MODULES_PATH_RN}/react-native/ReactCommon/jsi
-        # these seem necessary only if we import <jsi/JSIDynamic.h>
-        #  ../../../../../node_modules/react-native/third-party/folly-2018.10.22.00
-        #  ../../../../../node_modules/react-native/third-party/double-conversion-1.1.6
-        #  ../../../../../node_modules/react-native/third-party/boost_1_63_0
-        #  ../../../../../node_modules/react-native/third-party/glog-0.3.5/src
-)
+# React Native's JSI (headers + library), via Prefab
+find_package(ReactAndroid REQUIRED CONFIG)
 
 # -------------------------------------------------
 # Build configuration
-
-#add_definitions(
-#        -DFOLLY_USE_LIBCPP=1
-#        -DFOLLY_NO_CONFIG=1
-#        -DFOLLY_HAVE_MEMRCHR=1
-#)
 
 # simdjson is slow without optimization
 set(CMAKE_CXX_FLAGS_DEBUG "-Os") # comment out for JSI debugging
@@ -69,24 +35,26 @@ set(CMAKE_CXX_FLAGS_RELEASE "-Os")
 # -------------------------------------------------
 # Source files
 
-file(GLOB ANDROID_JSI_SRC_FILES ./*.cpp)
-file(GLOB SHARED_SRC_FILES ../../../../shared/*.cpp)
+file(GLOB ANDROID_JSI_SRC_FILES ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp)
+file(GLOB SHARED_SRC_FILES ${SHARED_DIR}/*.cpp)
 
 add_library(watermelondb-jsi SHARED
         # vendor files
-        ${NODE_MODULES_PATH_WM}/@nozbe/sqlite/${SQLITE_VERSION}/sqlite3.c
-        ${NODE_MODULES_PATH_WM}/@nozbe/simdjson/src/simdjson.cpp
+        ${SQLITE_SRC_DIR}/sqlite3.c
+        ${SIMDJSON_SRC_DIR}/simdjson.cpp
         # our sources
         ${ANDROID_JSI_SRC_FILES}
-        ${SHARED_SRC_FILES}
-        # this seems necessary to use almost any JSI API - otherwise we get linker errors
-        # seems wrong to compile a file that's already getting compiled as part of the app, but ¯\_(ツ)_/¯
-        ${NODE_MODULES_PATH_RN}/react-native/ReactCommon/jsi/jsi/jsi.cpp)
+        ${SHARED_SRC_FILES})
+
+target_include_directories(watermelondb-jsi PRIVATE
+        ${SHARED_DIR}
+        ${SQLITE_SRC_DIR}
+        ${SIMDJSON_SRC_DIR})
 
 # Enable Android 16kb native library alignment
 target_link_options(watermelondb-jsi PRIVATE "-Wl,-z,max-page-size=16384")
 
 target_link_libraries(watermelondb-jsi
-                      # link with these libraries:
-                      android
-                      log)
+        ReactAndroid::jsi
+        android
+        log)

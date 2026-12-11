@@ -121,6 +121,7 @@ const copyNonJavaScriptFiles = (buildPath) => {
     'yarn.lock',
     'WatermelonDB.podspec',
     'react-native.config.js', // NOTE: this is needed for autolinking
+    'app.plugin.js', // NOTE: Expo config plugin
     // 'docs',
     'native/shared',
     'native/ios',
